@@ -112,10 +112,24 @@ let currentChartData = {
 //end chart
 let categories = [];
 let amountList = [];
-
+let verifyNames = [];
 if (localStorage.getItem("amountList")) {
-    amountList = JSON.parse(localStorage.getItem("amountList"));
+    console.log("JSON.stringify(localStorage.getItem(amountList)): " + JSON.stringify(localStorage.getItem(amountList)));
+    let veryNoDuplicates = JSON.parse(localStorage.getItem('amountList'));
+    for (let i = 0; i < veryNoDuplicates.length; i++) {
+        if (verifyNames.indexOf(veryNoDuplicates[i].name) === -1) {
+            amountList.push(veryNoDuplicates[i]);
+            verifyNames.push(veryNoDuplicates[i].name);
+        } else {
+            console.log("You already have: " + veryNoDuplicates[i].name + " on your list. Be more specific. Maybe add a date to the duplicate name...");
+        }
+
+    }
+    localStorage.setItem('amountList', JSON.stringify(amountList));
+
 }
+
+
 
 
 function fillCategoryField() {
@@ -178,15 +192,21 @@ function buildAvailableCategories(categories) {
     }, 1000);
 
 }
+
+
+
 function buildTotal() {
 
     if (localStorage.getItem("amountList")) {
         amountList = JSON.parse(localStorage.getItem("amountList"));
+
+
+
+        localStorage.setItem("amountList", JSON.stringify(amountList));
     }
     else {
         amountList = [];
     }
-
     let amountTotal = 0;
     let amountCategoriesListTargetHTML = "";
 
@@ -221,6 +241,7 @@ function buildTotal() {
 
 
     for (let i = 0; i < amountList.length; i++) {
+        let usedItems = [];
         for (let j = 0; j < categories.length; j++) {
             let amountListHTML = "";
             if (document.getElementById(categories[j].replaceAll(" ", "-") + "amounts")) {
@@ -228,9 +249,11 @@ function buildTotal() {
             }
             if (categories[j] === amountList[i].category) {
 
+                if (usedItems.indexOf(amountList[i].name.replaceAll(" ", "-")) === -1) {
+                    amountListHTML = amountListHTML + `<li class="list-group-item list-group-item-action list-group-item-info"><i class="fas fa-trash cursor-pointer"onClick="deleteListItem(${i})"></i>$${amountList[i].amount}:${amountList[i].name.replaceAll(" ", "-")}: <span data-${amountList[i].name.replaceAll(" ", "-")}percent></span></li>`;
+                }
 
-                amountListHTML = amountListHTML + `<li class="list-group-item list-group-item-action list-group-item-info"><i class="fas fa-trash cursor-pointer"onClick="deleteListItem(${i})"></i>$${amountList[i].amount}:${amountList[i].name.replaceAll(" ", "-")}: <span data-${amountList[i].name.replaceAll(" ", "-")}percent></span></li>`;
-
+                usedItems.push(amountList[i].name.replaceAll(" ", "-"));
                 if (document.getElementById(categories[j].replaceAll(" ", "-") + "amounts")) {
                     document.getElementById(amountList[i].category.replaceAll(" ", "-") + "amounts").innerHTML = amountListHTML;
                 }
@@ -301,16 +324,27 @@ function addamount() {
         }
     }
 
-
+    if (!amountList) {
+        amountList = [];
+    }
 
     let amountName = document.querySelector("input[name='amountName']").value;
     let amountAmount = document.querySelector("input[name='amountAmount']").value;
     let amountCategory = document.querySelector("input[name='amountCategory']").value;
 
-    if (!amountList) {
-        amountList = [];
+    let veryNoDuplicates = JSON.parse(localStorage.getItem("amountList"));
+    let checkForDup = [];
+    for (let i = 0; i < veryNoDuplicates.length; i++) {
+        checkForDup.push(veryNoDuplicates[i].name);
+
     }
-    amountList.push({ name: amountName, amount: amountAmount, category: amountCategory });
+    if (checkForDup.indexOf(amountName) == -1) {
+        amountList.push({ name: amountName, amount: amountAmount, category: amountCategory });
+    } else {
+        globalAlert("alert-danger", "You already have: " + amountName + " on your list. Be more specific. Maybe add a date to the duplicate name...");
+    }
+
+
 
     document.querySelector("input[name='amountName']").value = "";
     document.querySelector("input[name='amountAmount']").value = "";
@@ -395,7 +429,15 @@ let file;
 function handleOnChange(event) {
     if (event.target.files[0]) {
         file = event.target.files[0];
-        console.log("event.target.files[0]: " + JSON.stringify(event.target.files[0]));
+
+        console.log("Selected file:", event.target.files[0]);
+        console.log("File name:", event.target.files[0].name);
+        console.log("File size:", event.target.files[0].size);
+        console.log("File type:", event.target.files[0].type);
+
+
+
+
         document.querySelector("#fileUpload").classList.remove("hide");
         document.querySelector("#fileMerge").classList.remove("hide");
         globalAlert("alert-warning", `File selected. Select if you want to merge  with current data or not.`);
@@ -407,42 +449,57 @@ function handleOnChange(event) {
 function handleOnSubmit(event, type, merge) {
     event.preventDefault();
 
-    if (file) {
-        fileReader.onload = function (event) {
-            const tempObj = event.target.result;
-            if (type === "json") {
-
-
-                if (merge === "default") {
-                    // localStorage.setItem("customDictionary", tempObj);    
-                    localStorage.setItem("amountList", tempObj);
-                    // loadList();
-                    buildTotal();
-
-                } else {
-                    let tempItems = [...JSON.parse(localStorage.getItem("financial-categories")), ...JSON.parse(tempObj)];
-
-
-                    localStorage.setItem("amountList", JSON.stringify(tempItems));
-
-                    //loadList();
-                    buildTotal();
-
-
-                }
-            }
-            else {
-                console.log("That wasn't the correct json format.")
-            }
-        };
-        fileReader.readAsText(file);
+    if (!file || type !== "json") {
+        return false;
     }
-    document.querySelector("input[type='file']").value = "";
-    document.querySelector("#fileUpload").classList.add("hide");
-    document.querySelector("#fileMerge").classList.add("hide");
-    //toggleEdit();
 
-    globalAlert("alert-success", "Your file was uploaded. The next word should be one you uploaded.");
+    fileReader.onload = function (event) {
+        try {
+            let uploadedData = JSON.parse(event.target.result);
+
+            console.log("Uploaded data:", uploadedData);
+
+            if (!Array.isArray(uploadedData)) {
+                throw new Error("Expected a JSON array.");
+            }
+
+            if (merge === "default") {
+                amountList = uploadedData;
+            } else {
+                let existingData = JSON.parse(
+                    localStorage.getItem("amountList") || "[]"
+                );
+
+                amountList = [...existingData, ...uploadedData];
+            }
+
+
+
+            localStorage.setItem(
+                "amountList",
+                JSON.stringify(amountList)
+            );
+
+            buildTotal();
+
+            document.querySelector("input[type='file']").value = "";
+            document.querySelector("#fileUpload").classList.add("hide");
+            document.querySelector("#fileMerge").classList.add("hide");
+
+            globalAlert("alert-success", "Your file was uploaded.");
+
+        } catch (error) {
+            console.error(error);
+            globalAlert("alert-danger", error.message);
+        }
+    };
+
+    fileReader.onerror = function () {
+        console.error(fileReader.error);
+        globalAlert("alert-danger", "Unable to read file.");
+    };
+
+    fileReader.readAsText(file);
 };
 
 
