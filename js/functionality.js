@@ -108,24 +108,34 @@ let currentChartData = {
 };
 
 
+function noDuplicates() {
+    let veryNoDuplicates = JSON.parse(
+        localStorage.getItem("amountList") || "[]"
+    );
+
+    let verifyNames = [];
+    amountList = [];
+
+    for (let i = 0; i < veryNoDuplicates.length; i++) {
+        if (verifyNames.indexOf(veryNoDuplicates[i].name.trim().toLowerCase()) === -1) {
+            amountList.push(veryNoDuplicates[i]);
+            verifyNames.push(veryNoDuplicates[i].name.trim().toLowerCase());
+        } else {
+            console.log("Duplicate removed: " + veryNoDuplicates[i].name);
+        }
+    }
+
+    localStorage.setItem("amountList", JSON.stringify(amountList));
+}
+
+
 
 //end chart
 let categories = [];
 let amountList = [];
-let verifyNames = [];
-if (localStorage.getItem("amountList")) {
-    console.log("JSON.stringify(localStorage.getItem(amountList)): " + JSON.stringify(localStorage.getItem(amountList)));
-    let veryNoDuplicates = JSON.parse(localStorage.getItem('amountList'));
-    for (let i = 0; i < veryNoDuplicates.length; i++) {
-        if (verifyNames.indexOf(veryNoDuplicates[i].name) === -1) {
-            amountList.push(veryNoDuplicates[i]);
-            verifyNames.push(veryNoDuplicates[i].name);
-        } else {
-            console.log("You already have: " + veryNoDuplicates[i].name + " on your list. Be more specific. Maybe add a date to the duplicate name...");
-        }
 
-    }
-    localStorage.setItem('amountList', JSON.stringify(amountList));
+if (localStorage.getItem("amountList")) {
+    noDuplicates();
 
 }
 
@@ -328,20 +338,23 @@ function addamount() {
         amountList = [];
     }
 
+
+
     let amountName = document.querySelector("input[name='amountName']").value;
     let amountAmount = document.querySelector("input[name='amountAmount']").value;
     let amountCategory = document.querySelector("input[name='amountCategory']").value;
 
-    let veryNoDuplicates = JSON.parse(localStorage.getItem("amountList"));
+    let veryNoDuplicates = JSON.parse(localStorage.getItem("amountList") || "[]");
     let checkForDup = [];
     for (let i = 0; i < veryNoDuplicates.length; i++) {
-        checkForDup.push(veryNoDuplicates[i].name);
+        checkForDup.push(veryNoDuplicates[i].name.trim().toLowerCase());
 
     }
-    if (checkForDup.indexOf(amountName) == -1) {
+    if (checkForDup.indexOf(amountName.trim().toLowerCase()) === -1) {
         amountList.push({ name: amountName, amount: amountAmount, category: amountCategory });
     } else {
         globalAlert("alert-danger", "You already have: " + amountName + " on your list. Be more specific. Maybe add a date to the duplicate name...");
+        return false;
     }
 
 
@@ -378,7 +391,7 @@ function clearData() {
 
     categories = [];
     amountList = [];
-    amountList = localStorage.removeItem("amountList");
+    localStorage.removeItem("amountList");
     document.getElementById("chart").innerHTML = "";
     document.getElementById("amountCategoriesListTarget").innerHTML = "";
     document.querySelector("select[name='availableCategories']").innerHTML = "";
@@ -466,11 +479,19 @@ function handleOnSubmit(event, type, merge) {
             if (merge === "default") {
                 amountList = uploadedData;
             } else {
+
+
                 let existingData = JSON.parse(
                     localStorage.getItem("amountList") || "[]"
                 );
 
+
+
                 amountList = [...existingData, ...uploadedData];
+
+
+
+
             }
 
 
@@ -479,7 +500,7 @@ function handleOnSubmit(event, type, merge) {
                 "amountList",
                 JSON.stringify(amountList)
             );
-
+            noDuplicates();
             buildTotal();
 
             document.querySelector("input[type='file']").value = "";
